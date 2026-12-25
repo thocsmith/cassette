@@ -107,10 +107,10 @@ struct SongContextPreview: View {
 
 // MARK: - Song context menu
 
-/// Adds Play / Play Next / Add to Queue / Favorite actions for a single song.
-struct SongContextMenuModifier: ViewModifier {
+/// Play / Play Next / Add to Queue / Instant Mix / Share / Favorite actions for a single song.
+/// Shared by the long-press menu below and by rows that show their own menu button.
+struct SongMenuItems: View {
     let song: DisplayableSong
-    let coverImage: PlatformImage?
 
     @Environment(\.appContainer) private var container
 
@@ -118,59 +118,69 @@ struct SongContextMenuModifier: ViewModifier {
         container?.favoritesService.isFavorite(itemType: .song, itemId: song.id) == true
     }
 
+    var body: some View {
+        Button {
+            Task {
+                do {
+                    try await container?.playerService.play(tracks: [song], startIndex: 0)
+                } catch {
+                    Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
+                }
+            }
+        } label: {
+            Label("Play", systemImage: "play.fill")
+        }
+
+        Button {
+            Task { await container?.playerService.playNext(song) }
+        } label: {
+            Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
+        }
+
+        Button {
+            Task { await container?.playerService.addToQueue(song) }
+        } label: {
+            Label("Add to Queue", systemImage: "text.append")
+        }
+
+        Button {
+            startInstantMix(from: .song(id: song.id), using: container, startingWith: song)
+        } label: {
+            Label("Instant Mix", systemImage: instantMixSymbol)
+        }
+
+        Divider()
+
+        SongShareButton(song: song)
+
+        Divider()
+
+        Button {
+            let fav = isFavorite
+            Task {
+                if fav {
+                    try? await container?.favoritesService.unstar(itemType: .song, itemId: song.id)
+                } else {
+                    try? await container?.favoritesService.star(itemType: .song, itemId: song.id)
+                }
+            }
+        } label: {
+            Label(
+                isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                systemImage: isFavorite ? "star.slash" : "star"
+            )
+        }
+    }
+}
+
+/// Adds the ``SongMenuItems`` actions as a long-press menu.
+struct SongContextMenuModifier: ViewModifier {
+    let song: DisplayableSong
+    let coverImage: PlatformImage?
+
     func body(content: Content) -> some View {
         content.contextMenu {
-            Button {
-                Task {
-                    do {
-                        try await container?.playerService.play(tracks: [song], startIndex: 0)
-                    } catch {
-                        Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                    }
-                }
-            } label: {
-                Label("Play", systemImage: "play.fill")
-            }
-
-            Button {
-                Task { await container?.playerService.playNext(song) }
-            } label: {
-                Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
-            }
-
-            Button {
-                Task { await container?.playerService.addToQueue(song) }
-            } label: {
-                Label("Add to Queue", systemImage: "text.append")
-            }
-
-            Button {
-                startInstantMix(from: .song(id: song.id), using: container, startingWith: song)
-            } label: {
-                Label("Instant Mix", systemImage: instantMixSymbol)
-            }
-
-            Divider()
-
-            SongShareButton(song: song)
-
-            Divider()
-
-            Button {
-                let fav = isFavorite
-                Task {
-                    if fav {
-                        try? await container?.favoritesService.unstar(itemType: .song, itemId: song.id)
-                    } else {
-                        try? await container?.favoritesService.star(itemType: .song, itemId: song.id)
-                    }
-                }
-            } label: {
-                Label(
-                    isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                    systemImage: isFavorite ? "star.slash" : "star"
-                )
-            }
+            SongMenuItems(song: song)
         } preview: {
             SongContextPreview(coverImage: coverImage, song: song)
         }

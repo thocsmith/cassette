@@ -32,6 +32,7 @@ struct HomeView: View {
     @Namespace private var recentlyAddedZoomNamespace
     @Namespace private var playlistZoomNamespace
     @State private var viewModel: HomeViewModel?
+    @State private var quickPicks: QuickPicksViewModel?
     @State private var showCreatePlaylist = false
     @State private var navigateToSettings = false
     @State private var navigateToAllAlbums = false
@@ -106,6 +107,9 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CassetteSpacing.xl) {
                 #if os(iOS)
+                if isOnline, let quickPicks, !quickPicks.picks.isEmpty || quickPicks.isLoading {
+                    QuickPicksSection(picks: quickPicks.picks)
+                }
                 if !visiblePinnedItems.isEmpty {
                     pinnedSection
                 }
@@ -174,6 +178,25 @@ struct HomeView: View {
             guard container?.serverState.isOnline == true else { return }
             await viewModel?.load()
         }
+        #if os(iOS)
+        .task(id: quickPicksScope) {
+            guard let svc = container?.libraryService, let scope = quickPicksScope else { return }
+            if quickPicks == nil { quickPicks = QuickPicksViewModel(libraryService: svc) }
+            await quickPicks?.load(scope: scope)
+        }
+        .refreshable {
+            guard let scope = quickPicksScope else { return }
+            async let library: Void? = viewModel?.load()
+            async let picks: Void? = quickPicks?.load(scope: scope, force: true)
+            _ = await (library, picks)
+        }
+        #endif
+    }
+
+    /// Nil while offline, because starting a mix needs the server.
+    private var quickPicksScope: QuickPicksViewModel.Scope? {
+        guard isOnline, let server = container?.serverState.activeServer else { return nil }
+        return .init(serverId: server.id, musicFolderId: server.selectedMusicFolderId)
     }
 
     // MARK: - macOS carousels

@@ -302,6 +302,12 @@ private struct QueueRow: View {
                 Label("Add to Queue", systemImage: "text.append")
             }
 
+            Button {
+                startInstantMix(from: .song(id: song.id), using: container, startingWith: song)
+            } label: {
+                Label("Instant Mix", systemImage: instantMixSymbol)
+            }
+
             Divider()
 
             SongShareButton(song: song)
