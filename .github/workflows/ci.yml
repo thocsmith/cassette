@@ -42,7 +42,7 @@ env:
 jobs:
   build:
     name: Build ${{ matrix.name }}
-    runs-on: xcode-27
+    runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
@@ -111,7 +111,7 @@ jobs:
 
   test:
     name: Test suite
-    runs-on: xcode-27
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
